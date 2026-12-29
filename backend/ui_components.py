@@ -17,6 +17,9 @@ NAV_ITEMS = (
     ("Job Postings", "postings"),
     ("Reports", "reports"),
     ("Settings", "settings"),
+    ("AI Generator", "ai_generator"),
+    ("AI Dashboard", "ai_dashboard"),
+    ("Skill Gap", "skill_gap"),
 )
 
 # Lucide-style 24x24 outline icons.

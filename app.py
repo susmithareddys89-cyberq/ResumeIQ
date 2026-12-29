@@ -35,6 +35,7 @@ from backend.resume_builder_ui import (
     init_resume_builder,
     render_resume_builder,
 )
+from backend.ai_generator_ui import render_ai_generator
 from backend.scoring_engine import analyze_resume
 from backend.skill_matcher import SKILLS_DICTIONARY
 from backend.ui_components import (
@@ -78,6 +79,40 @@ SESSION_RESET_KEYS = (
     "example_title",
     "job_description",
     "resume_uploader",
+    "ai_show_generator",
+    "ai_analysis_id",
+    "ai_profile",
+    "ai_job_requirements",
+    "ai_skill_gap",
+    "ai_draft",
+    "ai_draft_source",
+    "ai_draft_note",
+    "ai_feedback",
+    "ai_dashboard_show",
+    "ai_dashboard_analysis_id",
+    "ai_dashboard_history",
+    "ai_skill_gap_show",
+)
+
+
+AI_GENERATOR_KEYS = (
+    "ai_show_generator",
+    "ai_analysis_id",
+    "ai_profile",
+    "ai_job_requirements",
+    "ai_skill_gap",
+    "ai_draft",
+    "ai_draft_source",
+    "ai_draft_note",
+    "ai_feedback",
+    "ai_feedback_source",
+    "ai_generate_disabled",
+)
+
+AI_DASHBOARD_KEYS = (
+    "ai_dashboard_show",
+    "ai_dashboard_analysis_id",
+    "ai_dashboard_history",
 )
 
 
@@ -85,12 +120,20 @@ def clear_chat_context() -> None:
     """Clear the current in-memory analysis, chat, and draft context (session only)."""
     for key in ("current_analysis", "chat_messages", "chat_context"):
         st.session_state.pop(key, None)
+    for key in AI_GENERATOR_KEYS:
+        st.session_state.pop(key, None)
+    for key in AI_DASHBOARD_KEYS:
+        st.session_state.pop(key, None)
     clear_resume_builder()
 
 
 def reset_app() -> None:
     """Clear all session-only inputs, chat messages, and resume context."""
     for key in SESSION_RESET_KEYS:
+        st.session_state.pop(key, None)
+    for key in AI_GENERATOR_KEYS:
+        st.session_state.pop(key, None)
+    for key in AI_DASHBOARD_KEYS:
         st.session_state.pop(key, None)
     clear_resume_builder()
 
@@ -368,6 +411,10 @@ def render_results(current: dict) -> None:
         st.rerun()
     if st.button("Open Full Dashboard →", key="open_dashboard_btn"):
         go_to_page("Dashboard")
+
+    if st.button("AI Resume Generator →", key="ai_generator_btn_results"):
+        st.session_state["active_page"] = "AI Generator"
+        st.rerun()
 
 
 def _row_to_current(item) -> dict:
@@ -661,7 +708,9 @@ def main() -> None:
         render_reports_page()
     elif active == "Settings":
         render_settings_page()
-
-
+    elif active == "Skill Gap":
+        render_skill_gap_page(current)
+    elif active == "AI Generator":
+        render_ai_generator(current)
 if __name__ == "__main__":
     main()
