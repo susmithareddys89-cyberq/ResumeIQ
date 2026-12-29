@@ -19,6 +19,7 @@ A final-year academic / portfolio project: a simple, single-page Streamlit web a
 9. Save analysis records in PostgreSQL.
 10. Download a PDF analysis report (ReportLab).
 11. View previous analyses and delete an analysis with its related records.
+12. Ask follow-up questions in the in-session chat assistant (no chat messages saved to the database).
 
 ---
 
@@ -35,6 +36,7 @@ ResumeIQ/
 ├── .gitignore
 ├── README.md
 ├── backend/
+│   ├── chat_assistant.py          # Session-only grounded follow-up chat (Gemini + fallback)
 │   ├── job_descriptions.py        # Built-in example job descriptions by title
 │   ├── pdf_extractor.py           # pdfplumber extraction + upload validation
 │   ├── text_preprocessor.py       # Case/whitespace/punctuation normalization
@@ -168,6 +170,12 @@ streamlit run app.py
 ```
 
 Or set `GEMINI_API_KEY` (and optional `GEMINI_MODEL`, default `gemini-2.5-flash`) in `.env`. If the key is missing, the SDK is unavailable, or an API call fails, ResumeIQ automatically falls back to rule-based suggestions. The prompt explicitly forbids inventing qualifications, experience, certifications, or achievements.
+
+---
+
+## Chat assistant (session-only)
+
+After an analysis, use **st.chat_input** under **Chat Assistant** to ask about your score, matched skills, missing skills, similarity, or suggestions. Answers are grounded in the current analysis context kept in Streamlit session state only; chat messages and the working resume text are never written to any chat table or SQLite database. The assistant never claims you have a skill that was not found in your resume. With `GEMINI_API_KEY` set it uses Gemini for conversational answers; otherwise it provides truthful rule-based answers and notes that conversational AI chat requires a Gemini API key. **Reset App / Clear Chat**, starting a new analysis, or deleting the displayed analysis clears the chat and in-memory context.
 
 ---
 

@@ -9,6 +9,7 @@ from types import ModuleType
 from unittest import mock
 
 from backend.ai_suggestions import generate_suggestions
+from backend.chat_assistant import RULE_BASED_NOTICE, chat_response
 from backend.job_descriptions import JOB_DESCRIPTIONS, find_example_description
 from backend.skill_matcher import detect_skills
 from backend.scoring_engine import (
@@ -146,6 +147,141 @@ class JobDescriptionLookupTests(unittest.TestCase):
         at.text_input("job_title").set_value("Data Analyst").run()
         at.text_input("job_title").set_value("Nurse Practitioner").run()
         self.assertEqual(at.session_state["job_description"], "")
+
+
+class ChatAssistantTests(unittest.TestCase):
+    def setUp(self):
+        self.context = {
+            "resume_filename": "resume.pdf",
+            "resume_text": "python sql pandas",
+            "job_description": "python sql tableau",
+            "matched_skills": ["Python", "SQL"],
+            "missing_skills": ["Tableau"],
+            "skill_coverage": 66.67,
+            "text_similarity": 50.0,
+            "final_score": 61.67,
+            "explanation": "Final Score = (70% x 66.7) + (30% x 50.0)",
+            "suggestions": ["Add relevant Tableau experience if you genuinely have it."],
+        }
+
+    def test_rule_based_answers_are_grounded_and_truthful(self):
+        answer, source = chat_response(
+            question="How is my score calculated?", history=[], context=self.context, api_key=""
+        )
+        self.assertEqual(source, "Rule-based")
+        self.assertIn("62/100", answer)
+        self.assertIn("70%", answer)
+        self.assertIn(RULE_BASED_NOTICE, answer)
+
+        answer, _ = chat_response(
+            question="What skills am I missing?", history=[], context=self.context, api_key=""
+        )
+        self.assertIn("Tableau", answer)
+
+        answer, _ = chat_response(
+            question="Do I have Tableau?", history=[], context=self.context, api_key=""
+        )
+        self.assertIn("not found in your resume", answer)
+        self.assertNotIn("Yes", answer)
+
+        answer, _ = chat_response(
+            question="Do I have Python?", history=[], context=self.context, api_key=""
+        )
+        self.assertIn("Yes", answer)
+        self.assertIn("Python", answer)
+
+        answer, _ = chat_response(
+            question="Do I have Kubernetes?", history=[], context=self.context, api_key=""
+        )
+        self.assertNotIn("Yes", answer)
+        self.assertIn("could not verify", answer)
+
+    def test_gemini_failure_falls_back_to_rule_based(self):
+        fake_genai = ModuleType("google.genai")
+
+        class Models:
+            def generate_content(self, **kwargs):
+                raise RuntimeError("no network")
+
+        class Client:
+            def __init__(self, api_key):
+                self.models = Models()
+
+        fake_genai.Client = Client  # type: ignore[attr-defined]
+        fake_google = ModuleType("google")
+        fake_google.genai = fake_genai  # type: ignore[attr-defined]
+
+        with mock.patch.dict(sys.modules, {"google": fake_google, "google.genai": fake_genai}):
+            answer, source = chat_response(
+                question="What did I miss?",
+                history=[],
+                context=self.context,
+                api_key="test-key",
+                model="gemini-2.5-flash",
+            )
+        self.assertEqual(source, "Rule-based")
+        self.assertIn("Tableau", answer)
+
+    def test_gemini_success_uses_grounded_prompt(self):
+        captured = {}
+
+        class Models:
+            def generate_content(self, **kwargs):
+                captured["prompt"] = kwargs["contents"]
+                return type("Resp", (), {"text": "Your matched skills are Python and SQL."})()
+
+        fake_genai = ModuleType("google.genai")
+        fake_genai.Client = type("Client", (), {"__init__": lambda self, api_key: setattr(self, "models", Models())})  # type: ignore[attr-defined]
+        fake_google = ModuleType("google")
+        fake_google.genai = fake_genai  # type: ignore[attr-defined]
+
+        with mock.patch.dict(sys.modules, {"google": fake_google, "google.genai": fake_genai}):
+            answer, source = chat_response(
+                question="Which skills matched?",
+                history=[{"role": "user", "content": "Hello"}],
+                context=self.context,
+                api_key="test-key",
+                model="gemini-2.5-flash",
+            )
+        self.assertEqual(source, "Gemini")
+        self.assertIn("Python and SQL", answer)
+        self.assertIn("Never invent", captured["prompt"])
+        self.assertIn("Matched skills: Python, SQL", captured["prompt"])
+
+    def test_streamlit_chat_session_only_and_cleared_on_reset(self):
+        from io import BytesIO
+        from reportlab.pdfgen import canvas
+        from streamlit.testing.v1 import AppTest
+
+        buf = BytesIO()
+        c = canvas.Canvas(buf)
+        c.drawString(72, 740, "Python SQL Pandas")
+        c.showPage()
+        c.save()
+
+        app_path = str(Path(__file__).resolve().parent.parent / "app.py")
+        at = AppTest.from_file(app_path, default_timeout=30).run()
+        at.file_uploader[0].set_value(("resume.pdf", buf.getvalue(), "application/pdf"))
+        at.text_area("job_description").set_value("Python SQL Tableau")
+        at.button("analyze_btn").click().run()
+        self.assertIn("chat_context", at.session_state)
+
+        at.chat_input[0].set_value("What skills are missing?").run()
+        messages = at.session_state["chat_messages"]
+        self.assertEqual(len(messages), 2)
+        self.assertIn("Tableau", messages[1]["content"])
+        self.assertEqual(len(at.chat_message), 2)
+
+        # New analysis clears chat and in-memory resume context.
+        at.button("analyze_btn").click().run()
+        self.assertEqual(at.session_state.get("chat_messages"), [])
+        self.assertEqual(at.session_state.get("chat_context").get("resume_filename"), "resume.pdf")
+
+        # Reset clears chat, context, and inputs.
+        at.button("reset_btn").click().run()
+        self.assertNotIn("chat_messages", at.session_state)
+        self.assertNotIn("chat_context", at.session_state)
+        self.assertNotIn("current_analysis", at.session_state)
 
 
 if __name__ == "__main__":

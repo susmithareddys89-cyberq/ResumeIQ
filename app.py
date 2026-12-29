@@ -13,6 +13,7 @@ import streamlit as st
 from sqlalchemy.exc import SQLAlchemyError
 
 from backend.ai_suggestions import generate_suggestions
+from backend.chat_assistant import RULE_BASED_NOTICE, chat_response
 from backend.job_descriptions import EXAMPLE_NOTICE, JOB_DESCRIPTIONS, find_example_description
 from backend.pdf_extractor import PDFExtractionError, extract_text_from_pdf, validate_pdf_upload
 from backend.report_generator import AnalysisRecord, generate_pdf_report, safe_report_filename
@@ -30,6 +31,83 @@ except OSError:
 
 
 EXAMPLE_PLACEHOLDER = "Select a built-in example..."
+
+SESSION_RESET_KEYS = (
+    "current_analysis",
+    "chat_messages",
+    "chat_context",
+    "confirm_delete_id",
+    "loaded_example",
+    "pending_title",
+    "pending_description",
+    "pending_clear_example",
+    "job_title",
+    "example_title",
+    "job_description",
+    "resume_uploader",
+)
+
+
+def clear_chat_context() -> None:
+    """Clear the current in-memory analysis and chat context (session state only)."""
+    for key in ("current_analysis", "chat_messages", "chat_context"):
+        st.session_state.pop(key, None)
+
+
+def reset_app() -> None:
+    """Clear all session-only inputs, chat messages, and resume context."""
+    for key in SESSION_RESET_KEYS:
+        st.session_state.pop(key, None)
+
+
+def render_chat() -> None:
+    """Session-only follow-up chat grounded in the current analysis."""
+    st.markdown("---")
+    st.markdown("## Chat Assistant")
+    st.caption(
+        "Ask follow-up questions about your current score, matched skills, missing "
+        "skills, or suggestions. Answers use only this analysis; chat messages and "
+        "working resume context are kept in session state only (never in the database) "
+        "and are cleared when you start a new analysis or reset the app. "
+        + RULE_BASED_NOTICE
+    )
+
+    messages: list[dict] = st.session_state.get("chat_messages", [])
+    for msg in messages:
+        with st.chat_message(msg["role"]):
+            st.markdown(msg["content"])
+
+    question = st.chat_input(
+        "Ask a follow-up question about this analysis...",
+        key="chat_input",
+    )
+    if question and question.strip():
+        context = st.session_state.get("chat_context")
+        if not context:
+            st.session_state["chat_messages"] = messages
+            with st.chat_message("assistant"):
+                st.markdown("No active analysis. Analyze a resume first to ask follow-up questions.")
+            st.session_state["chat_messages"].append(
+                {"role": "assistant", "content": "No active analysis. Analyze a resume first to ask follow-up questions."}
+            )
+            return
+
+        messages.append({"role": "user", "content": question.strip()})
+        with st.chat_message("user"):
+            st.markdown(question.strip())
+
+        answer, source = chat_response(
+            question=question.strip(),
+            history=messages[:-1],
+            context=context,
+        )
+        if source == "Rule-based":
+            answer = answer if RULE_BASED_NOTICE in answer else f"{answer}\n\n{RULE_BASED_NOTICE}"
+        with st.chat_message("assistant"):
+            st.markdown(answer)
+        messages.append({"role": "assistant", "content": answer})
+        st.session_state["chat_messages"] = messages
+        st.caption(f"Answer source: {source}")
 
 
 def _on_example_select() -> None:
@@ -188,7 +266,7 @@ def render_history() -> None:
                         try:
                             delete_analysis(item.id)
                             st.session_state.pop("confirm_delete_id", None)
-                            st.session_state.pop("current_analysis", None)
+                            clear_chat_context()
                             st.success(f"Deleted analysis #{item.id}.")
                             st.rerun()
                         except SQLAlchemyError:
@@ -221,11 +299,16 @@ def main() -> None:
         unsafe_allow_html=True,
     )
 
+    if st.button("Reset App / Clear Chat", key="reset_btn"):
+        reset_app()
+        st.rerun()
+
     st.markdown("## Upload & Analyze")
     uploaded = st.file_uploader(
         "Resume Upload (PDF only)",
         type=["pdf"],
         help="Upload a text-based PDF resume.",
+        key="resume_uploader",
     )
     if uploaded is not None:
         st.caption(f"Uploaded file: {uploaded.name}")
@@ -264,6 +347,7 @@ def main() -> None:
     )
 
     if st.button("Analyze Resume", type="primary", key="analyze_btn"):
+        clear_chat_context()
         try:
             if uploaded is None:
                 raise PDFExtractionError("Please upload a PDF resume before analyzing.")
@@ -297,9 +381,10 @@ def main() -> None:
                 saved = get_analysis(analysis_id)
                 created_at = saved.created_at if saved else None
 
-            st.session_state["current_analysis"] = {
+            current = {
                 "analysis_id": analysis_id,
                 "resume_filename": uploaded.name,
+                "resume_text": result.resume_text,
                 "job_description": result.job_description,
                 "matched_skills": result.matched_skills,
                 "missing_skills": result.missing_skills,
@@ -311,16 +396,21 @@ def main() -> None:
                 "suggestion_source": source,
                 "created_at": created_at,
             }
+            st.session_state["current_analysis"] = current
+            # Session-only chat context; no chat messages or working text are written to the DB.
+            st.session_state["chat_context"] = dict(current)
+            st.session_state["chat_messages"] = []
         except (PDFExtractionError, ValueError, DatabaseConfigError, SQLAlchemyError) as exc:
-            st.session_state.pop("current_analysis", None)
+            clear_chat_context()
             st.error(str(exc))
         except Exception as exc:
-            st.session_state.pop("current_analysis", None)
+            clear_chat_context()
             st.error(f"Analysis failed ({type(exc).__name__}). Please try again.")
 
     if "current_analysis" in st.session_state:
         st.markdown("---")
         render_results(st.session_state["current_analysis"])
+        render_chat()
 
     render_history()
 
