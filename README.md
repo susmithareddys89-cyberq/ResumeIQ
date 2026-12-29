@@ -1,6 +1,6 @@
 # ResumeIQ – AI Resume Analyzer
 
-A final-year academic / portfolio project: a premium dark-dashboard Streamlit web app that compares a PDF resume with a specific job description, calculates a transparent **match score out of 100**, lists **matched** and **missing** skills, generates short **AI-assisted suggestions**, saves analysis records in **PostgreSQL**, and downloads an **annotated PDF report**.
+ portfolio project: a premium dark-dashboard Streamlit web app that compares a PDF resume with a specific job description, calculates a transparent **match score out of 100**, lists **matched** and **missing** skills, generates short **AI-assisted suggestions**, saves analysis records in **PostgreSQL**, and downloads an **annotated PDF report**.
 
 > **Scope & honesty:** ResumeIQ is a resume-to-job-description comparison tool, **not** a real commercial Applicant Tracking System (ATS). The score is a project-defined heuristic — `(70% × Skill Coverage) + (30% × TF-IDF Text Similarity)` — and is **not** a prediction of hiring success. Suggestions never invent qualifications, work experience, certifications, or achievements.
 
