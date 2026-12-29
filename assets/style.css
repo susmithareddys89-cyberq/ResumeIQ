@@ -1,0 +1,29 @@
+/* ResumeIQ - clean, minimalistic single-page styling */
+<style>
+  .stApp { background-color: #ffffff; }
+  .block-container { max-width: 920px; padding-top: 2rem; padding-bottom: 3rem; }
+
+  h1, h2, h3, h4 {
+    color: #1e3a8a;
+    font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
+    font-weight: 700;
+  }
+  h1 { font-size: 2.1rem; margin-bottom: 0.2rem; }
+  h2 { font-size: 1.35rem; margin-top: 1.6rem; padding-bottom: 0.4rem; border-bottom: 2px solid #dbeafe; }
+  h3 { font-size: 1.08rem; margin-top: 1.1rem; }
+
+  .rq-subtitle { font-size: 1.15rem; color: #2563eb; font-weight: 600; margin-bottom: 0.6rem; }
+  .rq-description { font-size: 0.98rem; color: #334155; line-height: 1.55; margin-bottom: 0.8rem; }
+  .rq-note { font-size: 0.86rem; color: #64748b; background: #f8fafc; border-left: 3px solid #93c5fd;
+             padding: 0.6rem 0.85rem; border-radius: 4px; margin-bottom: 1.2rem; }
+  .rq-score-card { background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 10px;
+                   padding: 1.2rem 1.5rem; margin: 0.6rem 0 1rem 0; }
+  .rq-score { font-size: 2.9rem; font-weight: 800; color: #1e3a8a; line-height: 1.1; }
+  .rq-score-caption { font-size: 0.9rem; color: #475569; margin-top: 0.3rem; }
+  .rq-section { border: 1px solid #e2e8f0; border-radius: 8px; padding: 0.9rem 1.1rem;
+                margin-bottom: 0.9rem; background: #ffffff; }
+  .rq-empty { color: #64748b; font-style: italic; }
+  ul { padding-left: 1.4rem; }
+  li { margin-bottom: 0.35rem; line-height: 1.5; }
+  hr { border-color: #dbeafe; margin: 1.8rem 0; }
+</style>
