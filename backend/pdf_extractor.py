@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from io import BytesIO
 from pathlib import Path
+import re
 
 import pdfplumber
 
@@ -50,6 +51,53 @@ def extract_text_from_pdf(source: bytes | BytesIO | str | Path) -> str:
             "image or screenshot; please upload a text-based PDF."
         )
     return cleaned
+
+
+def extract_pdf_diagnostics(source: bytes | BytesIO | str | Path) -> dict:
+    """Inspect real PDF structure for truthful formatting checks and bullet lines.
+
+    Returns page count, embedded font names, detected table count, top header
+    lines, whether a contact-like header was found, and original text lines.
+    """
+    stream: object = BytesIO(source) if isinstance(source, (bytes, bytearray)) else source
+    fonts: list[str] = []
+    raw_lines: list[str] = []
+    table_count = 0
+
+    try:
+        with pdfplumber.open(stream) as pdf:
+            page_count = len(pdf.pages)
+            for index, page in enumerate(pdf.pages):
+                fonts.extend(
+                    {str(char.get("fontname", "")).strip()
+                     for char in (page.chars or []) if char.get("fontname")}
+                )
+                lines = [line.strip() for line in (page.extract_text() or "").splitlines() if line.strip()]
+                raw_lines.extend(lines)
+                try:
+                    table_count += len(page.find_tables())
+                except Exception:
+                    pass
+                if index > 0:
+                    continue
+    except Exception as exc:
+        raise PDFExtractionError("Could not inspect this PDF file.") from exc
+
+    header_lines = raw_lines[:6]
+    header_blob = " ".join(header_lines).lower()
+    has_contact_header = bool(
+        re.search(r"[\w.+-]+@[\w-]+\.[\w.-]+", header_blob)
+        or re.search(r"\+?\d[\d\s().-]{7,}\d", header_blob)
+        or re.search(r"(linkedin|github|portfolio|https?://|www\.)", header_blob)
+    )
+    return {
+        "page_count": page_count,
+        "fonts": sorted(set(fonts)),
+        "table_count": table_count,
+        "header_lines": header_lines,
+        "has_contact_header": has_contact_header,
+        "raw_lines": raw_lines,
+    }
 
 
 def validate_pdf_upload(filename: str, content_type: str | None) -> None:

@@ -34,6 +34,7 @@ class AnalysisRecord:
     missing_skills: list[str]
     suggestions: list[str]
     created_at: datetime | str
+    diagnostics: dict | None = None
 
 
 def safe_report_filename(resume_filename: str) -> str:
@@ -109,14 +110,37 @@ def generate_pdf_report(record: AnalysisRecord) -> bytes:
         jd = jd[:MAX_JD_CHARS] + " ... [truncated for report length]"
     story.append(Paragraph(html.escape(jd).replace("\n", "<br/>"), body))
 
-    story.append(Paragraph("Matched Skills", heading))
-    story.extend(_bullets(record.matched_skills, "None detected.", bullet))
+    story.append(Paragraph("Matched Skills <font color='#009970'>(annotated: found)</font>", heading))
+    story.extend(
+        [Paragraph(f"• <font color='#008A66'><b>{html.escape(item)}</b></font>", bullet)
+         for item in record.matched_skills]
+        or [Paragraph("<i>None detected.</i>", bullet)]
+    )
 
-    story.append(Paragraph("Missing Skills", heading))
-    story.extend(_bullets(record.missing_skills, "None detected.", bullet))
+    story.append(Paragraph("Missing Skills <font color='#C4355D'>(annotated: gap)</font>", heading))
+    story.extend(
+        [Paragraph(f"• <font color='#C4355D'><b>{html.escape(item)}</b></font>", bullet)
+         for item in record.missing_skills]
+        or [Paragraph("<i>None detected.</i>", bullet)]
+    )
 
     story.append(Paragraph("AI Suggestions", heading))
     story.extend(_bullets(record.suggestions, "No suggestions available.", bullet))
+
+    if record.diagnostics:
+        story.append(Paragraph("Annotated PDF Formatting Signals", heading))
+        diag = record.diagnostics
+        fonts = ", ".join(diag.get("fonts") or []) or "Not detected"
+        story.append(Paragraph(f"<b>Embedded fonts:</b> {html.escape(fonts)}", body))
+        story.append(Paragraph(f"<b>Detected tables:</b> {int(diag.get('table_count', 0))}", body))
+        story.append(
+            Paragraph(
+                "<b>Contact header:</b> "
+                + ("Found in top lines" if diag.get("has_contact_header") else "Not found in top lines"),
+                body,
+            )
+        )
+        story.append(Paragraph(f"<b>Pages:</b> {int(diag.get('page_count', 0))}", body))
 
     story.append(Spacer(1, 14))
     story.append(

@@ -129,6 +129,8 @@ class JobDescriptionLookupTests(unittest.TestCase):
         from streamlit.testing.v1 import AppTest
 
         at = AppTest.from_file(str(Path(__file__).resolve().parent.parent / "app.py"), default_timeout=30).run()
+        at.query_params["page"] = "Analysis"
+        at.run()
         at.selectbox("example_title").set_value("Data Analyst").run()
         self.assertEqual(at.session_state["job_title"], "Data Analyst")
         self.assertIn("Example Job Description", at.session_state["job_description"])
@@ -261,10 +263,13 @@ class ChatAssistantTests(unittest.TestCase):
 
         app_path = str(Path(__file__).resolve().parent.parent / "app.py")
         at = AppTest.from_file(app_path, default_timeout=30).run()
+        at.query_params["page"] = "Analysis"
+        at.run()
         at.file_uploader[0].set_value(("resume.pdf", buf.getvalue(), "application/pdf"))
         at.text_area("job_description").set_value("Python SQL Tableau")
         at.button("analyze_btn").click().run()
         self.assertIn("chat_context", at.session_state)
+        saved_ids = [at.session_state["current_analysis"]["analysis_id"]]
 
         at.chat_input[0].set_value("What skills are missing?").run()
         messages = at.session_state["chat_messages"]
@@ -274,6 +279,7 @@ class ChatAssistantTests(unittest.TestCase):
 
         # New analysis clears chat and in-memory resume context.
         at.button("analyze_btn").click().run()
+        saved_ids.append(at.session_state["current_analysis"]["analysis_id"])
         self.assertEqual(at.session_state.get("chat_messages"), [])
         self.assertEqual(at.session_state.get("chat_context").get("resume_filename"), "resume.pdf")
 
@@ -282,6 +288,109 @@ class ChatAssistantTests(unittest.TestCase):
         self.assertNotIn("chat_messages", at.session_state)
         self.assertNotIn("chat_context", at.session_state)
         self.assertNotIn("current_analysis", at.session_state)
+
+        from database.operations import delete_analysis
+
+        for item_id in saved_ids:
+            delete_analysis(item_id)
+
+
+class DashboardAnalyticsTests(unittest.TestCase):
+    def test_timeline_uses_only_explicit_year_ranges(self):
+        from backend.dashboard_analytics import extract_experience_timeline
+
+        entries = extract_experience_timeline([
+            "Data Analyst, Acme Corp",
+            "2019 - 2023 Built reporting dashboards",
+            "2023 - Present Senior Analyst",
+        ])
+        self.assertEqual(len(entries), 2)
+        self.assertEqual((entries[0]["start"], entries[0]["end"]), (2019, 2023))
+        self.assertEqual(entries[0]["duration"], 5)
+        self.assertTrue(entries[1]["is_current"])
+        self.assertEqual(extract_experience_timeline(["Worked on analytics projects"]), [])
+
+    def test_signals_report_not_enough_information_when_evidence_absent(self):
+        from backend.dashboard_analytics import calculate_signal_scores
+
+        signals = calculate_signal_scores("python sql pandas", ["Python", "SQL"], ["Tableau"])
+        self.assertEqual(signals["Technical Skills"]["value"], 66.7)
+        self.assertIsNone(signals["Leadership"]["value"])
+        self.assertIsNone(signals["Collaboration"]["value"])
+
+        evidenced = calculate_signal_scores(
+            "Led a team and collaborated with cross-functional stakeholders", ["Python"], ["Tableau"]
+        )
+        self.assertGreater(evidenced["Leadership"]["value"], 0)
+        self.assertGreater(evidenced["Collaboration"]["value"], 0)
+
+    def test_skill_gap_categories_are_derived_not_fabricated(self):
+        from backend.dashboard_analytics import build_heatmap_matrix, classify_skill_gaps
+
+        rows = classify_skill_gaps(
+            ["Python", "Power BI"],
+            ["Tableau", "Data Visualization", "Kubernetes"],
+            "python power bi built data visualization charts",
+        )
+        by_skill = {row["skill"]: row["category"] for row in rows}
+        self.assertEqual(by_skill["Python"], "Matched")
+        self.assertEqual(by_skill["Power BI"], "Matched")
+        self.assertEqual(by_skill["Tableau"], "Partial Match")  # related alternative: Power BI
+        self.assertEqual(by_skill["Data Visualization"], "Keyword Gap")  # "visualization" token
+        self.assertEqual(by_skill["Kubernetes"], "Missing")
+        categories, skills, matrix, notes = build_heatmap_matrix(rows)
+        self.assertEqual(len(categories), 4)
+        self.assertEqual(len(skills), 5)
+        self.assertEqual(len(matrix), 4)
+        self.assertTrue(all(len(row) == 5 for row in matrix))
+
+    def test_ats_checks_use_real_pdf_diagnostics(self):
+        from backend.dashboard_analytics import evaluate_ats_checks
+
+        diagnostics = {
+            "fonts": ["Helvetica"],
+            "table_count": 0,
+            "has_contact_header": True,
+            "page_count": 1,
+        }
+        checks = {c["name"]: c for c in evaluate_ats_checks(diagnostics, 80.0)}
+        self.assertEqual(checks["Font Check"]["status"], "pass")
+        self.assertEqual(checks["Header Parsing"]["status"], "pass")
+        self.assertEqual(checks["Table Detection"]["status"], "pass")
+        self.assertEqual(checks["Keyword Coverage"]["status"], "pass")
+
+        missing_diagnostics = {c["name"]: c for c in evaluate_ats_checks(None, None)}
+        self.assertEqual(missing_diagnostics["Font Check"]["status"], "warning")
+        self.assertIn("unavailable", missing_diagnostics["Font Check"]["description"])
+
+    def test_bullet_feedback_never_invents_metrics(self):
+        from backend.dashboard_analytics import build_bullet_feedback
+
+        feedback = build_bullet_feedback(
+            raw_lines=["• Built dashboards in Power BI for the reporting team"],
+            resume_text="built dashboards in power bi for the reporting team",
+            job_description="Python SQL Power BI Tableau",
+            matched_skills=["Power BI"],
+            missing_skills=["Tableau"],
+            api_key="",
+        )
+        self.assertEqual(len(feedback["items"]), 1)
+        self.assertIn("Power BI", feedback["items"][0]["original"])
+        self.assertNotIn("%", feedback["items"][0]["suggested"])
+        self.assertIn("No quantifiable achievements", feedback["quantifiable_note"])
+
+    def test_all_dashboard_pages_render_without_errors(self):
+        from streamlit.testing.v1 import AppTest
+
+        app_path = str(Path(__file__).resolve().parent.parent / "app.py")
+        at = AppTest.from_file(app_path, default_timeout=30).run()
+        self.assertFalse(at.exception)
+        self.assertFalse(at.error)
+        for page in ("Analysis", "My Resumes", "Job Postings", "Reports", "Settings", "Dashboard"):
+            at.query_params["page"] = page
+            at.run()
+            self.assertFalse(at.exception, f"Exception on {page}: {at.exception}")
+            self.assertFalse(at.error, f"Error on {page}: {[e.value for e in at.error]}")
 
 
 if __name__ == "__main__":

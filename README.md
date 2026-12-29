@@ -1,6 +1,6 @@
 # ResumeIQ – AI Resume Analyzer
 
-A final-year academic / portfolio project: a simple, single-page Streamlit web app that compares a PDF resume with a specific job description, calculates a transparent **match score out of 100**, lists **matched** and **missing** skills, generates short **AI-assisted suggestions**, saves analysis records in **PostgreSQL**, and downloads a **PDF report**.
+A final-year academic / portfolio project: a premium dark-dashboard Streamlit web app that compares a PDF resume with a specific job description, calculates a transparent **match score out of 100**, lists **matched** and **missing** skills, generates short **AI-assisted suggestions**, saves analysis records in **PostgreSQL**, and downloads an **annotated PDF report**.
 
 > **Scope & honesty:** ResumeIQ is a resume-to-job-description comparison tool, **not** a real commercial Applicant Tracking System (ATS). The score is a project-defined heuristic — `(70% × Skill Coverage) + (30% × TF-IDF Text Similarity)` — and is **not** a prediction of hiring success. Suggestions never invent qualifications, work experience, certifications, or achievements.
 
@@ -20,6 +20,7 @@ A final-year academic / portfolio project: a simple, single-page Streamlit web a
 10. Download a PDF analysis report (ReportLab).
 11. View previous analyses and delete an analysis with its related records.
 12. Ask follow-up questions in the in-session chat assistant (no chat messages saved to the database).
+13. Explore a dark SaaS dashboard with a real match-score gauge, experience timeline, evidence-based signal radar, skill-gap heatmap, original-vs-revised bullet feedback, ATS formatting checks, and saved report downloads.
 
 ---
 
@@ -27,7 +28,7 @@ A final-year academic / portfolio project: a simple, single-page Streamlit web a
 
 ```text
 ResumeIQ/
-├── app.py                         # Single-page Streamlit UI
+├── app.py                         # Dark SaaS dashboard Streamlit UI
 ├── requirements.txt
 ├── config.py                      # .env loading, weights, settings
 ├── .env                           # Local secrets (git-ignored, never commit)
@@ -37,20 +38,23 @@ ResumeIQ/
 ├── README.md
 ├── backend/
 │   ├── chat_assistant.py          # Session-only grounded follow-up chat (Gemini + fallback)
+│   ├── dashboard_analytics.py     # Evidence-based timeline, signals, skill gaps, ATS checks
 │   ├── job_descriptions.py        # Built-in example job descriptions by title
-│   ├── pdf_extractor.py           # pdfplumber extraction + upload validation
+│   ├── pdf_extractor.py           # pdfplumber extraction, PDF diagnostics + upload validation
 │   ├── text_preprocessor.py       # Case/whitespace/punctuation normalization
 │   ├── skill_matcher.py           # Curated skills dictionary + word-boundary regex
 │   ├── similarity_engine.py       # TF-IDF + cosine similarity (0-100%)
 │   ├── scoring_engine.py          # 70/30 final score + analysis orchestration
 │   ├── ai_suggestions.py          # Gemini API + truthful rule-based fallback
-│   └── report_generator.py        # ReportLab PDF report
+│   ├── report_generator.py        # ReportLab annotated PDF report
+│   └── ui_components.py           # Reusable dashboard cards and Plotly charts
 ├── database/
 │   ├── connection.py              # SQLAlchemy PostgreSQL engine/sessions
 │   ├── models.py                  # analyses, matched_skills, missing_skills, suggestions
 │   └── operations.py              # Save, retrieve, delete (cascading)
 ├── assets/
-│   └── style.css                  # White background, dark blue headings
+│   ├── style.css                  # Premium dark navy/emerald dashboard theme
+│   └── reference_dashboard.png    # Visual design reference
 └── tests/
     ├── test_pdf_extractor.py      # Valid/invalid/corrupted PDFs + PDF report
     ├── test_skill_matcher.py      # Detection, aliases, duplicates, R vs React
@@ -194,7 +198,15 @@ Deleting one `analyses` row cascades to all three child tables. Connection param
 
 ## PDF report
 
-Generated with ReportLab and downloaded from the **Download PDF Report** button. Contains resume filename, analysis date, final match score, skill coverage, text similarity, job description, matched skills, missing skills, AI suggestions, and the heuristic disclaimer.
+Generated with ReportLab and downloaded from the **Download PDF Report** / **Download Annotated PDF** buttons. Contains resume filename, analysis date, final match score, skill coverage, text similarity, job description, annotated matched and missing skills, AI suggestions, PDF formatting signals when available, and the heuristic disclaimer.
+
+---
+
+## Dashboard views
+
+The dark navigation sidebar switches between **Dashboard** (match gauge, experience timeline & signals, skill gap heatmap, AI feedback loop, ATS checks, match insights, chat), **Analysis** (PDF upload, job title lookup, results), **My Resumes** (saved PostgreSQL history and deletion), **Job Postings** (built-in example descriptions), **Reports** (annotated PDF downloads), and **Settings** (configuration status and reset). A **Light appearance** toggle is available in the sidebar.
+
+All charts, timeline entries, radar signals, heatmap categories, bullet revisions, and ATS checks are derived strictly from the real uploaded PDF and the current analysis. When there is insufficient evidence, the UI states **Not enough information** instead of inventing experience, metrics, or qualifications.
 
 ---
 
@@ -225,4 +237,4 @@ Generated with ReportLab and downloaded from the **Download PDF Report** button.
 
 ## Tech stack
 
-Python · Streamlit · pdfplumber · Scikit-learn · Regex · Pandas · NumPy · PostgreSQL · SQLAlchemy · psycopg · ReportLab · Gemini API (optional)
+Python · Streamlit · Plotly · pdfplumber · Scikit-learn · Regex · Pandas · NumPy · PostgreSQL · SQLAlchemy · psycopg · ReportLab · Gemini API (optional)
