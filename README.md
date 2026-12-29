@@ -21,6 +21,7 @@ A final-year academic / portfolio project: a premium dark-dashboard Streamlit we
 11. View previous analyses and delete an analysis with its related records.
 12. Ask follow-up questions in the in-session chat assistant (no chat messages saved to the database).
 13. Explore a dark SaaS dashboard with a real match-score gauge, experience timeline, evidence-based signal radar, skill-gap heatmap, original-vs-revised bullet feedback, ATS formatting checks, and saved report downloads.
+14. Optionally create a tailored resume draft from selected resume details, edit it in the browser, and download it as PDF or DOCX (session-only, never saved to the database).
 
 ---
 
@@ -47,6 +48,8 @@ ResumeIQ/
 │   ├── scoring_engine.py          # 70/30 final score + analysis orchestration
 │   ├── ai_suggestions.py          # Gemini API + truthful rule-based fallback
 │   ├── report_generator.py        # ReportLab annotated PDF report
+│   ├── resume_builder.py          # Truthful draft tailoring + PDF/DOCX exports
+│   ├── resume_builder_ui.py       # Session-only draft builder UI
 │   └── ui_components.py           # Reusable dashboard cards and Plotly charts
 ├── database/
 │   ├── connection.py              # SQLAlchemy PostgreSQL engine/sessions
@@ -59,6 +62,7 @@ ResumeIQ/
     ├── test_pdf_extractor.py      # Valid/invalid/corrupted PDFs + PDF report
     ├── test_skill_matcher.py      # Detection, aliases, duplicates, R vs React
     ├── test_scoring_engine.py     # TF-IDF, final score, Gemini fallback
+    ├── test_resume_builder.py     # Truthful drafts, fact guard, PDF/DOCX, session UI
     └── test_database.py           # Schema, config, PostgreSQL CRUD
 ```
 
@@ -183,6 +187,20 @@ After an analysis, use **st.chat_input** under **Chat Assistant** to ask about y
 
 ---
 
+## Optional tailored resume builder (session-only)
+
+After an analysis, click **Create tailored resume** (Analysis results or Dashboard actions). The builder:
+
+- Shows a clear notice that the output is an **editable draft that must be reviewed** by you.
+- Lists every line extracted from your uploaded resume so you can choose which existing details to include, and lets you add or correct contact details, education, certifications, and other details for this session only.
+- Orders and labels sections to fit the job description while keeping facts strictly within your selected resume lines and user-provided details. When `GEMINI_API_KEY` is configured, Gemini can tailor wording; a fact-boundary check rejects any invented year, percentage, or missing skill and falls back to the basic template. Without an API key, the app explains that AI generation requires a key and offers the template-based draft.
+- Flags important missing information (name, contact details, employment dates, education) and marks it clearly as `[Add details]` rather than inventing it.
+- Lets you edit the generated draft in a text area before downloading it as **PDF** (ReportLab) or **DOCX** (python-docx).
+
+The draft and your session inputs live only in Streamlit session state; no new tables or columns are added to the database, and generated resume content is never saved to PostgreSQL.
+
+---
+
 ## PostgreSQL schema
 
 | Table | Columns |
@@ -237,4 +255,4 @@ All charts, timeline entries, radar signals, heatmap categories, bullet revision
 
 ## Tech stack
 
-Python · Streamlit · Plotly · pdfplumber · Scikit-learn · Regex · Pandas · NumPy · PostgreSQL · SQLAlchemy · psycopg · ReportLab · Gemini API (optional)
+Python · Streamlit · Plotly · pdfplumber · Scikit-learn · Regex · Pandas · NumPy · PostgreSQL · SQLAlchemy · psycopg · ReportLab · python-docx · Gemini API (optional)

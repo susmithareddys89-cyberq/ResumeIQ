@@ -30,6 +30,11 @@ from backend.pdf_extractor import (
     validate_pdf_upload,
 )
 from backend.report_generator import AnalysisRecord, generate_pdf_report, safe_report_filename
+from backend.resume_builder_ui import (
+    clear_resume_builder,
+    init_resume_builder,
+    render_resume_builder,
+)
 from backend.scoring_engine import analyze_resume
 from backend.skill_matcher import SKILLS_DICTIONARY
 from backend.ui_components import (
@@ -77,15 +82,17 @@ SESSION_RESET_KEYS = (
 
 
 def clear_chat_context() -> None:
-    """Clear the current in-memory analysis and chat context (session state only)."""
+    """Clear the current in-memory analysis, chat, and draft context (session only)."""
     for key in ("current_analysis", "chat_messages", "chat_context"):
         st.session_state.pop(key, None)
+    clear_resume_builder()
 
 
 def reset_app() -> None:
     """Clear all session-only inputs, chat messages, and resume context."""
     for key in SESSION_RESET_KEYS:
         st.session_state.pop(key, None)
+    clear_resume_builder()
 
 
 def go_to_page(page: str) -> None:
@@ -354,6 +361,11 @@ def render_results(current: dict) -> None:
     with st.popover("Share Report"):
         st.caption("Copy this summary to share. No public link is created.")
         st.code(build_share_summary(current), language="text")
+    if st.session_state.get("show_resume_builder"):
+        render_resume_builder(current)
+    elif st.button("Create tailored resume", key="tailor_btn_results"):
+        init_resume_builder(current)
+        st.rerun()
     if st.button("Open Full Dashboard →", key="open_dashboard_btn"):
         go_to_page("Dashboard")
 
@@ -488,12 +500,19 @@ def render_dashboard(current: dict | None) -> None:
         render_summary_middle(current, timeline)
     with col_actions:
         render_summary_actions(current)
+        if not st.session_state.get("show_resume_builder") and st.button(
+            "Create tailored resume", key="tailor_btn_dashboard"
+        ):
+            init_resume_builder(current)
+            st.rerun()
 
     render_experience_timeline_card(current, timeline, signals)
     render_skill_gap_card(current, gap_rows)
     render_feedback_card(current, feedback)
     render_ats_card(checks, current)
     render_match_insights_card(checks, current)
+    if st.session_state.get("show_resume_builder"):
+        render_resume_builder(current)
     render_chat()
 
 

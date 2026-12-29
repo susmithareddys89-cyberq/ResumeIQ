@@ -6,6 +6,7 @@ numpy>=1.25
 SQLAlchemy>=2.0
 psycopg[binary]>=3.1
 reportlab>=4.0
+python-docx>=1.1
 plotly>=5.20
 
 # Optional: enables Gemini suggestions when GEMINI_API_KEY is configured.
