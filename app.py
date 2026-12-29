@@ -13,6 +13,7 @@ import streamlit as st
 from sqlalchemy.exc import SQLAlchemyError
 
 from backend.ai_suggestions import generate_suggestions
+from backend.job_descriptions import EXAMPLE_NOTICE, JOB_DESCRIPTIONS, find_example_description
 from backend.pdf_extractor import PDFExtractionError, extract_text_from_pdf, validate_pdf_upload
 from backend.report_generator import AnalysisRecord, generate_pdf_report, safe_report_filename
 from backend.scoring_engine import analyze_resume
@@ -26,6 +27,46 @@ try:
     st.markdown(STYLE_CSS_PATH.read_text(encoding="utf-8"), unsafe_allow_html=True)
 except OSError:
     pass
+
+
+EXAMPLE_PLACEHOLDER = "Select a built-in example..."
+
+
+def _on_example_select() -> None:
+    """Queue a built-in example description for the next run."""
+    choice = st.session_state["example_title"]
+    if choice in JOB_DESCRIPTIONS:
+        st.session_state["pending_title"] = choice
+        st.session_state["pending_description"] = JOB_DESCRIPTIONS[choice]
+
+
+def _on_title_change() -> None:
+    """Auto-fill a matching built-in example, or flag an unknown custom title."""
+    match = find_example_description(st.session_state["job_title"])
+    if match:
+        canonical, description = match
+        st.session_state["pending_title"] = canonical
+        st.session_state["pending_description"] = description
+    else:
+        st.session_state["pending_clear_example"] = True
+
+
+def _apply_pending_lookup() -> None:
+    """Apply queued lookup values before any widgets are instantiated."""
+    description = st.session_state.pop("pending_description", None)
+    if description is not None:
+        title = st.session_state.pop("pending_title", description)
+        st.session_state["job_title"] = title
+        st.session_state["job_description"] = description
+        st.session_state["loaded_example"] = (title, description)
+        st.session_state.pop("pending_clear_example", None)
+        return
+
+    if st.session_state.pop("pending_clear_example", False):
+        loaded = st.session_state.get("loaded_example")
+        if loaded and st.session_state.get("job_description") == loaded[1]:
+            st.session_state["job_description"] = ""
+        st.session_state["loaded_example"] = None
 
 
 def render_bullets(items: list[str], empty_message: str) -> None:
@@ -163,6 +204,7 @@ def render_history() -> None:
 
 
 def main() -> None:
+    _apply_pending_lookup()
     st.markdown(
         """
         <h1>ResumeIQ</h1>
@@ -187,6 +229,32 @@ def main() -> None:
     )
     if uploaded is not None:
         st.caption(f"Uploaded file: {uploaded.name}")
+
+    st.text_input(
+        "Job Title",
+        placeholder="e.g. Data Analyst or Python Developer",
+        key="job_title",
+        on_change=_on_title_change,
+    )
+    st.selectbox(
+        "Load a built-in example job title",
+        options=[EXAMPLE_PLACEHOLDER, *sorted(JOB_DESCRIPTIONS)],
+        key="example_title",
+        on_change=_on_example_select,
+    )
+    st.caption(f"Built-in example titles: {', '.join(sorted(JOB_DESCRIPTIONS))}.")
+
+    title_value = st.session_state["job_title"].strip()
+    example_match = find_example_description(title_value)
+    loaded_example = st.session_state.get("loaded_example")
+
+    if loaded_example and example_match and example_match[0] == loaded_example[0]:
+        st.caption(f"Example description for {example_match[0]}: {EXAMPLE_NOTICE}")
+    elif title_value and not example_match:
+        st.info(
+            f"'{title_value}' is not in the built-in example list. "
+            "Please paste the complete job description below."
+        )
 
     job_description = st.text_area(
         "Job Description",

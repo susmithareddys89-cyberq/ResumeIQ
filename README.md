@@ -9,7 +9,7 @@ A final-year academic / portfolio project: a simple, single-page Streamlit web a
 ## Features (exact scope)
 
 1. Upload a resume as a PDF (PDF only, validated).
-2. Paste a job description.
+2. Enter a job title or choose a built-in example title to auto-fill an example job description (editable and clearly labeled as an example); custom titles prompt you to paste a description.
 3. Extract and clean text from all PDF pages with `pdfplumber`.
 4. Compare the resume against the job description.
 5. Generate a transparent match score out of 100.
@@ -35,6 +35,7 @@ ResumeIQ/
 ├── .gitignore
 ├── README.md
 ├── backend/
+│   ├── job_descriptions.py        # Built-in example job descriptions by title
 │   ├── pdf_extractor.py           # pdfplumber extraction + upload validation
 │   ├── text_preprocessor.py       # Case/whitespace/punctuation normalization
 │   ├── skill_matcher.py           # Curated skills dictionary + word-boundary regex
@@ -130,6 +131,12 @@ On a machine without a local PostgreSQL service, you can use an ephemeral test i
 py -m pip install pgserver
 py -c "import os, tempfile, pgserver, unittest; db = pgserver.get_server(tempfile.mkdtemp()); os.environ['DATABASE_URL'] = db.get_uri().replace('postgresql://', 'postgresql+psycopg://'); os.environ['RUN_PG_TESTS'] = '1'; assert unittest.TextTestRunner().run(unittest.defaultTestLoader.discover('tests')).wasSuccessful(); db.cleanup()"
 ```
+
+---
+
+## Job description lookup (examples)
+
+Enter a built-in job title (for example `Data Analyst` or `Python Developer`) or choose one from the **Load a built-in example job title** dropdown to automatically fill the job description box with a sample posting for that role. The text is editable before analysis and labeled as an **example**, since real requirements vary by employer. If you enter a title that is not in the built-in list, the app asks you to paste the job description, and any previously loaded example text is cleared so it cannot be analyzed for the wrong role.
 
 ---
 

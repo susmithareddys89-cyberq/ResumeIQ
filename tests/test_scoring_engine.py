@@ -4,10 +4,13 @@ from __future__ import annotations
 
 import sys
 import unittest
+from pathlib import Path
 from types import ModuleType
 from unittest import mock
 
 from backend.ai_suggestions import generate_suggestions
+from backend.job_descriptions import JOB_DESCRIPTIONS, find_example_description
+from backend.skill_matcher import detect_skills
 from backend.scoring_engine import (
     NO_REQUIREMENTS_MESSAGE,
     analyze_resume,
@@ -106,6 +109,43 @@ class GeminiFallbackTests(unittest.TestCase):
         self.assertEqual(source, "Rule-based")
         self.assertTrue(suggestions)
         self.assertTrue(any("Tableau" in item for item in suggestions))
+
+
+class JobDescriptionLookupTests(unittest.TestCase):
+    def test_case_insensitive_lookup_and_unknown_title(self):
+        title, description = find_example_description("  data analyst  ")
+        self.assertEqual(title, "Data Analyst")
+        self.assertIn("Example Job Description", description)
+        self.assertIsNone(find_example_description("Nurse Practitioner"))
+
+    def test_every_example_has_recognized_skills(self):
+        for title, description in JOB_DESCRIPTIONS.items():
+            with self.subTest(title=title):
+                self.assertIn("Example", description)
+                self.assertGreater(len(detect_skills(description)), 0)
+
+    def test_streamlit_lookup_autofill_edit_and_unknown_title(self):
+        from streamlit.testing.v1 import AppTest
+
+        at = AppTest.from_file(str(Path(__file__).resolve().parent.parent / "app.py"), default_timeout=30).run()
+        at.selectbox("example_title").set_value("Data Analyst").run()
+        self.assertEqual(at.session_state["job_title"], "Data Analyst")
+        self.assertIn("Example Job Description", at.session_state["job_description"])
+        self.assertTrue(any("Example description for Data Analyst" in c.value for c in at.caption))
+
+        # User can edit the auto-filled example before analysis.
+        at.text_area("job_description").set_value("Custom Python SQL requirements").run()
+        self.assertEqual(at.session_state["job_description"], "Custom Python SQL requirements")
+
+        # Unknown title asks the user to paste a description, preserving the user's own edits.
+        at.text_input("job_title").set_value("Nurse Practitioner").run()
+        self.assertTrue(any("not in the built-in example list" in i.value for i in at.info))
+        self.assertEqual(at.session_state["job_description"], "Custom Python SQL requirements")
+
+        # Switching away from an unedited loaded example clears the stale example text.
+        at.text_input("job_title").set_value("Data Analyst").run()
+        at.text_input("job_title").set_value("Nurse Practitioner").run()
+        self.assertEqual(at.session_state["job_description"], "")
 
 
 if __name__ == "__main__":
