@@ -185,7 +185,15 @@ Generated with ReportLab and downloaded from the **Download PDF Report** button.
 
 ## Deployment (GitHub + Streamlit Cloud + Cloud PostgreSQL)
 
-1. **GitHub:** commit only source files — `.env` is ignored by `.gitignore`. Do not commit secrets or generated PDFs.
+1. **GitHub:** commit only source files — `.env`, `.local_pgdata/`, and `.streamlit/secrets.toml` are ignored by `.gitignore`. Do not commit secrets or generated PDFs.
+
+   ```powershell
+   git init -b main
+   git add .
+   git commit -m "Initial ResumeIQ implementation"
+   git remote add origin https://github.com/<your-username>/ResumeIQ.git
+   git push -u origin main
+   ```
 2. **Cloud PostgreSQL:** create a free PostgreSQL database (e.g. Neon, Supabase, Render) and copy its connection string in SQLAlchemy format:
    `postgresql+psycopg://user:password@host:5432/dbname?sslmode=require`
 3. **Streamlit Cloud:** deploy the repository with `app.py` as the entry point, then add secrets in **App settings → Secrets** (`TOML` format):
