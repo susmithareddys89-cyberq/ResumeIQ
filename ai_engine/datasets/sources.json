@@ -1,0 +1,79 @@
+{
+  "policy": {
+    "private_user_resumes_allowed": false,
+    "consent_note": "ResumeIQ analyses.extracted_resume_text is never used for training or dataset preparation without explicit, separate user consent.",
+    "allowed_download_hosts": [
+      "www.onetcenter.org",
+      "huggingface.co"
+    ]
+  },
+  "sources": {
+    "onet_31_1_csv": {
+      "provider": "O*NET Resource Center (US Department of Labor)",
+      "url": "https://www.onetcenter.org/dl_files/database/db_31_1_csv.zip",
+      "filename": "db_31_1_csv.zip",
+      "licence": "Public domain (US Government work)",
+      "access": "direct public download",
+      "enabled": true,
+      "tasks": [
+        "job_description_classification",
+        "job_role_identification",
+        "skills_extraction"
+      ],
+      "notes": "O*NET 31.1 relational CSV release: occupation_data, job_titles, essential_skills, software_skills, content_model_reference."
+    },
+    "hf_resume_seven_class": {
+      "provider": "Hugging Face: ganchengguang/resume_seven_class",
+      "url": "https://huggingface.co/datasets/ganchengguang/resume_seven_class/resolve/main/resume.txt",
+      "filename": "resume_seven_class.txt",
+      "licence": "Apache-2.0 (derived from Kaggle oo7kartik/resume-text-batch; paper arXiv:2208.03219)",
+      "access": "direct public download",
+      "enabled": true,
+      "tasks": [
+        "professional_experience_categorization"
+      ],
+      "notes": "Line-level tagged resume sentences (Exp, Edu, Skill, Sum, Obj, PI, QC)."
+    },
+    "hf_resume_job_descriptions": {
+      "provider": "Hugging Face: harinathreddy0035/resume_job-descriptions",
+      "url": "https://huggingface.co/datasets/harinathreddy0035/resume_job-descriptions/resolve/main/data.json",
+      "filename": "resume_job_descriptions.json",
+      "licence": "MIT",
+      "access": "direct public download",
+      "enabled": true,
+      "tasks": [
+        "resume_classification",
+        "job_description_classification",
+        "skills_extraction",
+        "resume_job_matching"
+      ],
+      "notes": "Structured resume/job-description pairs with job titles, responsibilities, and required/preferred skills."
+    },
+    "kaggle_public_resumes": {
+      "provider": "Kaggle public resume/JD datasets",
+      "url": "",
+      "filename": "",
+      "licence": "Varies by dataset; verify the dataset licence page before use",
+      "access": "manual download into raw/kaggle_public_resumes/ (requires kaggle.json; disabled by default)",
+      "enabled": false,
+      "tasks": [
+        "resume_classification",
+        "resume_job_matching"
+      ],
+      "notes": "Place a CSV with columns text,label in raw/kaggle_public_resumes/ after confirming its licence; no private user resumes."
+    },
+    "esco_taxonomy": {
+      "provider": "European Commission ESCO",
+      "url": "",
+      "filename": "",
+      "licence": "CC BY 4.0",
+      "access": "manual download into raw/esco_taxonomy/ (CSV/TXT exports from the ESCO portal; disabled by default)",
+      "enabled": false,
+      "tasks": [
+        "skills_extraction",
+        "job_role_identification"
+      ],
+      "notes": "Place ESCO skill/occupation CSV exports in raw/esco_taxonomy/ to include the EU taxonomy in standardization."
+    }
+  }
+}

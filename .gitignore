@@ -9,3 +9,9 @@ __pycache__/
 .pytest_cache/
 *.pdf
 !assets/*.pdf
+ai_engine/datasets/raw/
+ai_engine/datasets/processed/
+ai_engine/datasets/prepare.log
+ai_engine/models/*.joblib
+ai_engine/models/*.pkl
+kaggle.json
